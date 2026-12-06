@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Italian Coach" />
+  <meta name="description" content="Aplikacja PWA do nauki mówienia i rozumienia ze słuchu po włosku z korektą błędów AI." />
+  <title>Italian Coach AI — Mówienie i Słuchanie</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- =========================================================
+         MAIN APP SHELL (SINGLE PROFILE: BASIA)
+    ========================================================== -->
+    <div id="app-shell" class="app-shell">
+      <!-- TOP NAVIGATION BAR (Flexbox mobile-first) -->
+      <header class="topbar">
+        <button type="button" id="btn-profile-settings" class="profile-pill" title="Profil i poziom (Opcje)">
+          <span id="topbar-avatar" class="avatar-xs">B</span>
+          <span class="profile-pill-text">
+            <span id="topbar-name" class="profile-pill-name">Basia</span>
+            <span id="topbar-level" class="level-chip">B1</span>
+          </span>
+        </button>
+
+        <nav class="topbar-nav" aria-label="Nawigacja główna">
+          <button type="button" class="nav-btn active" data-tab="chat" aria-label="Rozmowa">
+            <span class="nav-icon" aria-hidden="true">💬</span>
+            <span class="nav-label">Nauka</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="mistakes" aria-label="Bank błędów">
+            <span class="nav-icon" aria-hidden="true">📌</span>
+            <span class="nav-label">Błędy</span>
+            <span id="nav-mistakes-badge" class="badge-count hidden">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="settings" aria-label="Ustawienia">
+            <span class="nav-icon" aria-hidden="true">⚙️</span>
+            <span class="nav-label">Opcje</span>
+          </button>
+        </nav>
+      </header>
+
+      <!-- =========================================================
+           TAB 1: LEARNING / CHAT
+      ========================================================== -->
+      <main id="tab-chat" class="tab-panel active">
+        <!-- Context sub-bar (Flexbox) -->
+        <div class="subbar">
+          <button type="button" id="btn-open-launcher" class="mode-pill" title="Zmień tryb lub temat">
+            <span id="active-mode-icon" aria-hidden="true">🎯</span>
+            <span id="active-mode-title" class="mode-pill-title">Wybierz tryb nauki</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </button>
+
+          <div class="subbar-actions">
+            <button type="button" id="btn-ear-toggle" class="icon-pill" title="Trening ucha: Najpierw słuchaj (rozmywa tekst AI)">
+              <span aria-hidden="true">👂</span>
+              <span id="ear-toggle-label">Słuchaj</span>
+            </button>
+            <button type="button" id="btn-new-chat" class="icon-btn" title="Nowa rozmowa">
+              <span aria-hidden="true">✨</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Missing API key banner -->
+        <div id="api-key-banner" class="banner banner-warning chat-api-banner hidden" role="status">
+          <div class="banner-body">
+            <strong>Brak klucza Gemini API</strong>
+            <span>Dodaj klucz w zakładce Opcje, aby rozpocząć rozmowę po włosku.</span>
+          </div>
+          <button type="button" id="btn-banner-settings" class="btn btn-sm btn-primary">Ustaw klucz</button>
+        </div>
+
+        <!-- MODE & TOPIC LAUNCHER -->
+        <section id="chat-launcher" class="launcher">
+          <div class="mode-tabs" role="tablist" aria-label="Tryby nauki">
+            <button type="button" class="mode-tab active" data-mode="free" role="tab" aria-selected="true">
+              <span>💬</span><span>Luźna</span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="roleplay" role="tab" aria-selected="false">
+              <span>🎭</span><span>Scenki</span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="mistakes" role="tab" aria-selected="false">
+              <span>🔁</span><span>Błędy</span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="listening" role="tab" aria-selected="false">
+              <span>🎧</span><span>Słuchanie</span>
+            </button>
+          </div>
+
+          <div id="launcher-content" class="launcher-content"></div>
+
+          <div id="resume-session-bar" class="resume-bar hidden">
+            <div class="resume-info">
+              <strong id="resume-title">Ostatnia rozmowa</strong>
+              <span id="resume-meta">Kontynuuj poprzednią sesję</span>
+            </div>
+            <button type="button" id="btn-resume-chat" class="btn btn-sm btn-secondary">Wróć</button>
+          </div>
+        </section>
+
+        <!-- ACTIVE CHAT STREAM -->
+        <section id="chat-area" class="chat-area hidden" aria-live="polite">
+          <div id="chat-context-strip" class="context-strip"></div>
+          <div id="chat-messages" class="chat-messages"></div>
+        </section>
+
+        <!-- THUMB-FRIENDLY BOTTOM VOICE + TEXT DOCK -->
+        <footer id="voice-dock" class="voice-dock hidden">
+          <div id="interim-bar" class="interim-bar hidden">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="interim-text" class="interim-text">Słucham...</span>
+            <button type="button" id="btn-cancel-mic" class="interim-cancel-btn" title="Anuluj nagrywanie" aria-label="Anuluj nagrywanie">
+              ✕
+            </button>
+          </div>
+
+          <form id="text-input-row" class="text-input-row hidden" autocomplete="off">
+            <input
+              type="text"
+              id="chat-text-input"
+              class="text-input"
+              placeholder="Napisz odpowiedź po włosku..."
+              aria-label="Wpisz odpowiedź po włosku"
+            />
+            <button type="submit" id="btn-send-text" class="btn btn-primary btn-send" aria-label="Wyślij">
+              ➤
+            </button>
+          </form>
+
+          <div class="dock-controls">
+            <button type="button" id="btn-mic" class="mic-btn" aria-label="Mów po włosku">
+              <span class="mic-ring" aria-hidden="true"></span>
+              <span id="mic-icon" class="mic-icon" aria-hidden="true">🎙️</span>
+              <span id="mic-label" class="mic-label">Mów</span>
+            </button>
+
+            <button type="button" id="btn-keyboard-toggle" class="dock-side-btn" title="Pisz na klawiaturze" aria-label="Pisz na klawiaturze">
+              ⌨️
+            </button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- =========================================================
+           TAB 2: MISTAKE BANK
+      ========================================================== -->
+      <section id="tab-mistakes" class="tab-panel hidden" aria-label="Bank Błędów">
+        <div class="panel-scroll">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span id="stat-practiced" class="stat-value">0</span>
+              <span class="stat-label">Przećwiczone zdania</span>
+            </div>
+            <div class="stat-card">
+              <span id="stat-active-mistakes" class="stat-value text-amber">0</span>
+              <span class="stat-label">Do powtórki</span>
+            </div>
+            <div class="stat-card">
+              <span id="stat-mastered" class="stat-value text-emerald">0</span>
+              <span class="stat-label">Opanowane</span>
+            </div>
+          </div>
+
+          <div class="mistakes-cta-bar">
+            <button type="button" id="btn-practice-mistakes-now" class="btn btn-primary btn-block">
+              🔁 Przećwicz aktywne błędy w dialogu
+            </button>
+          </div>
+
+          <div class="filter-bar" role="tablist" aria-label="Filtr błędów">
+            <button type="button" class="filter-chip active" data-filter="active">Do powtórki</button>
+            <button type="button" class="filter-chip" data-filter="mastered">Opanowane</button>
+            <button type="button" class="filter-chip" data-filter="all">Wszystkie</button>
+          </div>
+
+          <div id="mistakes-list" class="mistakes-list"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 3: SETTINGS
+      ========================================================== -->
+      <section id="tab-settings" class="tab-panel hidden" aria-label="Ustawienia">
+        <div class="panel-scroll">
+          <!-- Profile settings card -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Profil: <span id="settings-profile-name">Basia</span></h2>
+              <span class="project-tag">🇮🇹 Włoski</span>
+            </div>
+
+            <div class="form-group">
+              <label>Poziom zaawansowania (CEFR)</label>
+              <div id="level-selector" class="segmented-control">
+                <button type="button" class="seg-btn seg-btn-stack" data-level="A1">
+                  <strong>A1</strong><span class="seg-sub">Start</span>
+                </button>
+                <button type="button" class="seg-btn seg-btn-stack" data-level="A2">
+                  <strong>A2</strong><span class="seg-sub">Podst.</span>
+                </button>
+                <button type="button" class="seg-btn seg-btn-stack" data-level="B1">
+                  <strong>B1</strong><span class="seg-sub">Średni</span>
+                </button>
+                <button type="button" class="seg-btn seg-btn-stack" data-level="B2">
+                  <strong>B2</strong><span class="seg-sub">Wyższy</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Kopia zapasowa i przenoszenie postępów (JSON)</label>
+              <div class="action-row">
+                <button type="button" id="btn-export-profile" class="btn btn-secondary flex-1">⬇️ Eksportuj JSON</button>
+                <button type="button" id="btn-import-profile" class="btn btn-secondary flex-1">⬆️ Importuj JSON</button>
+              </div>
+              <p class="helper-text">Eksportuje historię, poziom, statystyki i Bank Błędów profilu Basia.</p>
+            </div>
+          </div>
+
+          <!-- Voice & Listening card -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Głos i słuchanie (Web Speech API)</h2>
+              <span class="project-tag">it-IT</span>
+            </div>
+
+            <div class="form-group">
+              <label for="voice-select">Głos włoskiego lektora AI</label>
+              <div class="action-row">
+                <select id="voice-select" class="select-input flex-1"></select>
+                <button type="button" id="btn-test-voice" class="btn btn-secondary">🔊 Test</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Szybkość mowy lektora</label>
+              <div id="rate-selector" class="segmented-control">
+                <button type="button" class="seg-btn" data-rate="0.8">0.8x Wolniej</button>
+                <button type="button" class="seg-btn" data-rate="1.0">1.0x Normalnie</button>
+                <button type="button" class="seg-btn" data-rate="1.2">1.2x Szybciej</button>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Trening ucha (Najpierw słuchaj)</strong>
+                <span>Tekst odpowiedzi AI jest rozmazany (blur), dopóki go nie dotkniesz.</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-ear-training" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <strong>Automatycznie czytaj odpowiedzi AI</strong>
+                <span>Lektor uruchamia się od razu po pojawieniu się odpowiedzi.</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-auto-speak" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Gemini API card -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Gemini API</h2>
+              <span class="project-tag">Interactions API</span>
+            </div>
+
+            <div class="form-group">
+              <label for="api-key-input">Klucz Gemini API</label>
+              <div class="action-row">
+                <input
+                  type="password"
+                  id="api-key-input"
+                  class="text-input flex-1"
+                  placeholder="AQ.xxxxxxxxxxxxxxxx..."
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button type="button" id="btn-toggle-key-vis" class="btn btn-secondary" title="Pokaż / ukryj klucz">👁️</button>
+              </div>
+              <p class="helper-text">
+                Zapisywany wyłącznie lokalnie w <code>localStorage</code>. Wszystkie wywołania używają wyłącznie nagłówka <code>x-goog-api-key</code> (jak w SDK <code>@google/genai</code> — nigdy <code>?key=</code> w URL).
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label for="model-select">Model Gemini</label>
+              <select id="model-select" class="select-input">
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (domyślny, najszybszy)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (bogatsze korekty)</option>
+              </select>
+            </div>
+
+            <div class="action-row">
+              <button type="button" id="btn-save-api" class="btn btn-primary flex-1">💾 Zapisz ustawienia</button>
+              <button type="button" id="btn-test-api" class="btn btn-secondary flex-1">🔌 Testuj połączenie</button>
+            </div>
+
+            <div id="api-test-status" class="api-status hidden" role="status"></div>
+          </div>
+
+          <!-- Danger zone for active profile -->
+          <div class="card card-subtle">
+            <div class="card-header">
+              <h2>Czyszczenie historii</h2>
+            </div>
+            <div class="action-row">
+              <button type="button" id="btn-clear-chat-history" class="btn btn-danger-outline flex-1">
+                🗑️ Wyczyść bieżącą rozmowę
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Hidden file input for JSON import -->
+    <input type="file" id="import-file-input" accept="application/json,.json" class="hidden" />
+
+    <!-- Modal for Import Strategy (Overwrite vs Merge) -->
+    <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+      <div class="modal-card">
+        <h3 id="import-modal-title">Import postępów</h3>
+        <p id="import-modal-desc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-import-merge" class="btn btn-primary btn-block">🔀 Scal z obecnymi danymi</button>
+          <button type="button" id="btn-import-overwrite" class="btn btn-secondary btn-block">📥 Nadpisz cały profil</button>
+          <button type="button" id="btn-import-cancel" class="btn btn-ghost btn-block">Anuluj</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
